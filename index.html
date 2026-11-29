@@ -4855,10 +4855,18 @@ function linkSource(){
 // then forward to the site with the same #rot= part. Photos from the device never leave it: their
 // links skip the preview and point straight at the site.
 const SHARE_LINK='https://s.nicoflp.com/';
-const PV={payload:'',id:'',sent:false};
+const PV={payload:'',id:'',key:'',sent:false};
 let remixCount=0;
 function randId(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function privateSource(){return !Engine.getSrc().empty&&!srcMeta}
+// A preview id is the hash of a secret key that only this browser holds: whoever sees a link knows the id
+// but cannot upload (or squat) its preview. Keys are made ahead of time because shareURL() is synchronous.
+const PVK=[];
+async function fillPreviewKeys(){
+  try{while(PVK.length<2){const k=randId(24),h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k)));
+    PVK.push({k,id:btoa(String.fromCharCode(...h.subarray(0,12))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')})}}catch(e){}
+}
+fillPreviewKeys();
 function sharePayload(){
   const o={v:1,l:lookForLink()};
   const ls=linkSource();if(ls)o.s=ls;
@@ -4868,7 +4876,7 @@ function sharePayload(){
 function shareURL(){
   const pl=sharePayload();
   if(privateSource())return location.origin+location.pathname+'#rot='+pl;
-  if(PV.payload!==pl){PV.payload=pl;PV.id=randId(12);PV.sent=false}
+  if(PV.payload!==pl){const n=PVK.shift();PV.payload=pl;PV.id=n?n.id:randId(12);PV.key=n?n.k:'';PV.sent=false;fillPreviewKeys()}
   return SHARE_LINK+PV.id+'#rot='+pl;
 }
 // the current frame, cover-cropped to 1200×630, as a JPEG under the worker's size cap
@@ -4893,10 +4901,10 @@ async function snapPreview(){
 }
 async function sendPreview(){
   if(!PV.id||PV.sent)return PV.sent;
-  const id=PV.id;PV.sent=true;
+  const id=PV.id,key=PV.key;PV.sent=true;
   try{
     const b=await snapPreview();if(!b)throw new Error('size');
-    const r=await fetch(SHARE_API+'/p/'+id,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:b});
+    const r=await fetch(SHARE_API+'/p/'+id+(key?'?k='+key:''),{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:b});
     if(!(r.ok||r.status===409))throw new Error('http'+r.status);
     return true;
   }catch(e){if(PV.id===id)PV.sent=false;return false}
