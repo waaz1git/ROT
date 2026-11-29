@@ -1141,7 +1141,7 @@ body.lite .panel,body.lite .drawer,body.lite #timeline,body.lite #hud,body.lite 
 body.lite #topbar{background:linear-gradient(120deg,var(--glass-solid),var(--glass-solid))}
 body.lite #aurora i{animation-duration:90s}
 </style>
-<link rel="stylesheet" href="live/live.css?v=3">
+<link rel="stylesheet" href="live/live.css?v=4">
 </head>
 <body>
 
@@ -5191,6 +5191,8 @@ document.addEventListener('keydown',e=>{
     if(document.body.dataset.sheet){closeSheet();return}
     if(DATA.hypno){toggleHypnosis();return}
     if(Cinema.on){toggleCinema(false);return}
+    // nothing to close: leave a text field (the effect filter) so the shortcuts work again
+    const a=document.activeElement;if(isTyping(a)&&a.type!=='range')a.blur();
     return;
   }
   if(isTyping(e.target)||e.metaKey||e.ctrlKey||e.altKey)return;

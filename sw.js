@@ -10,7 +10,7 @@ const CORE = [
   'icon-192.png',
   'icon-512.png',
   'apple-touch-icon.png',
-  'live/live.css?v=3',
+  'live/live.css?v=4',
   'live/core.js?v=3',
   'live/autopilot.js?v=3',
   'live/mutate.js?v=3',

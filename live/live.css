@@ -207,3 +207,19 @@ body[data-mode="quick"] #quickDock{display:block;position:fixed;left:50%;bottom:
 body[data-mode="quick"] #toasts{bottom:auto;top:calc(128px + var(--safet,0px))}
 /* phones: panels a little more solid so the text stays readable over bright pictures */
 @media(max-width:760px){.panel{background:var(--glass-solid)}}
+/* empty screen on phones: keep the hint clear of the mode switch on top and, in QUICK, of the dock below */
+@media(max-width:620px){
+  #emptyHint{padding-top:calc(118px + var(--safet,0px))}
+  body[data-mode="quick"] #emptyHint{padding-bottom:calc(196px + var(--safeb,0px))}
+}
+@media(max-width:620px) and (max-height:640px){
+  #emptyHint .eh-k{display:none}
+  #emptyHint .eh-actions{margin-top:16px;gap:8px}
+  #emptyHint .eh-actions .btn{min-height:40px}
+}
+@media(max-width:620px){
+  /* QUICK on a phone: the dock already offers media and AI; the empty screen keeps only the essentials */
+  body[data-mode="quick"] #emptyHint .eh-k,body[data-mode="quick"] #emptyHint .eh-s,
+  body[data-mode="quick"] #ehGen,body[data-mode="quick"] #ehTour{display:none}
+  body[data-mode="quick"] #emptyHint .eh-actions{margin-top:18px;gap:8px}
+}
