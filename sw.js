@@ -1,7 +1,7 @@
 // ROT service worker: lets the installed app start offline.
 // Pages are network-first (a new deploy shows up as soon as you are online);
 // static files are served from cache and refreshed in the background.
-const CACHE = 'rot-v4';
+const CACHE = 'rot-v5';
 const CORE = [
   './',
   'index.html',
@@ -38,7 +38,7 @@ self.addEventListener('activate', e => {
   );
 });
 
-const CACHEABLE_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'];
+const CACHEABLE_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -52,7 +52,10 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(req)
         .then(res => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }
+          // only the app page itself becomes the offline shell: any other address opened as a page
+          // (a JSON or image file) must not replace it
+          const p = url.pathname, html = (res.headers.get('content-type') || '').includes('text/html');
+          if (res.ok && same && html && (p === '/' || p === '/index.html')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }
           return res;
         })
         .catch(() => caches.match('index.html').then(r => r || caches.match('./')))
@@ -64,7 +67,8 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.open(CACHE).then(c => c.match(req).then(hit => {
       const fresh = fetch(req).then(res => {
-        if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+        // opaque answers hide their status: only the Google Fonts stylesheet (a trusted host) is kept that way
+        if (res.ok || (res.type === 'opaque' && url.hostname === 'fonts.googleapis.com')) c.put(req, res.clone());
         return res;
       }).catch(() => hit);
       return hit || fresh;

@@ -2,6 +2,8 @@
 <html lang="en" data-theme="void">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://s.nicoflp.com https://aihorde.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07060a">
 <meta name="description" content="ROT — a cinematic distortion instrument. Melt images, corrupt video, record performances and export your own signal.">
@@ -1735,8 +1737,8 @@ body.lite #aurora i{animation-duration:90s}
 <noscript><div style="position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#070812;color:#f3f4ff;font:14px monospace;text-align:center;padding:30px">ROT needs JavaScript and WebGL.<br>Please enable JavaScript for this instrument.</div></noscript>
 
 
+<script>if(window.top!==window.self){try{window.top.location.replace(location.href)}catch(e){document.documentElement.style.display="none"}}</script>
 <script src="vendor/three.min.js"></script>
-<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"><\/script>')</script>
 <script>
 "use strict";
 
@@ -3742,7 +3744,7 @@ const I18N={
     'remix.opened':'Shared look','remix.openedN':'Remix #{n}','remix.done':'<b>REMIX #{n}</b> — it is yours now, share it back',
     'lt.done':'<b>LOOK FROM TEXT</b> — {w}','lt.rand':'<b>LOOK FROM TEXT</b> — no known words, so your text picked a look',
     'story.go':'<b>STORY 9:16</b> — recording 8 seconds','story.busy':'<b>BUSY</b> — a take is already running',
-    'toast.opened':'<b>SHARED LOOK</b> — opened from a link','toast.openedNoImg':'<b>SHARED LOOK</b> — the image could not be loaded, showing the sample',
+    'toast.opened':'<b>SHARED LOOK</b> — opened from a link','toast.askRemote':'SHARED LOOK — its image is hosted on','toast.askRemoteBtn':'LOAD IMAGE','toast.openedNoImg':'<b>SHARED LOOK</b> — the image could not be loaded, showing the sample',
     'tour.ok':'Nice — got it','tour.next':'Next','eh.up':'Upload file','dz.t':'DROP TO ROT IT',
     'toast.sample':'<b>SAMPLE SOURCE</b> — upload your own image or video any time',
     'toast.tip':'<b>TIP</b> — press ? any time for every shortcut',
@@ -3794,7 +3796,7 @@ const I18N={
     'lt.ph':'descrivi uno stile: vhs sciolto, neon, incubo glitch…','lt.go':'✦ Look',
     'lt.done':'<b>LOOK DA TESTO</b> — {w}','lt.rand':'<b>LOOK DA TESTO</b> — nessuna parola nota, il tuo testo ha scelto un look',
     'story.btn':'▶ Storia 9:16 · 8 s','story.go':'<b>STORIA 9:16</b> — registro 8 secondi','story.busy':'<b>OCCUPATO</b> — una ripresa è già in corso',
-    'toast.opened':'<b>LOOK CONDIVISO</b> — aperto da un link','toast.openedNoImg':'<b>LOOK CONDIVISO</b> — immagine non disponibile, mostro l\u2019esempio',
+    'toast.opened':'<b>LOOK CONDIVISO</b> — aperto da un link','toast.askRemote':'LOOK CONDIVISO — l\u2019immagine è su','toast.askRemoteBtn':'CARICA IMMAGINE','toast.openedNoImg':'<b>LOOK CONDIVISO</b> — immagine non disponibile, mostro l\u2019esempio',
     'kh.Generate an image from text':'Genera un\u2019immagine da un testo',
     'set.tour':'Come funziona ROT (tour)','set.keys':'Scorciatoie da tastiera','set.lang':'Lingua',
     't0.k':'Come funziona ROT','t0.t':'Rompi le immagini. Con stile.','t0.next':'Inizia il tour',
@@ -4534,7 +4536,7 @@ const GEN_IDEAS=['a neon jellyfish drifting in a dark ocean','a melting chrome s
 function loadRemoteImage(url,meta){
   return new Promise((resolve,reject)=>{
     const token=++sourceToken,im=new Image();
-    im.crossOrigin='anonymous';im.decoding='async';
+    im.crossOrigin='anonymous';im.decoding='async';im.referrerPolicy='no-referrer';
     im.onload=()=>{
       if(token!==sourceToken)return resolve(false);
       try{
@@ -4662,6 +4664,18 @@ async function regenerateShared(sm){
   const url=await hordeGenerate(q,seed,w,h);
   // opened from a link: stored only if this person shares it again (no upload per visitor)
   await loadRemoteImage(url,{t:'gen',q,seed,w,h,data:url});
+}
+function askRemoteImage(u){
+  let host='';try{host=new URL(u).hostname}catch(e){return}
+  const host_=$id('toasts');if(!host_)return;
+  const el=document.createElement('div');el.className='toast';
+  const t=document.createElement('span');t.textContent=tr('toast.askRemote')+' '+host+' ';
+  const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=tr('toast.askRemoteBtn');
+  b.style.marginLeft='8px';b.style.pointerEvents='auto';
+  b.addEventListener('click',async()=>{el.remove();
+    try{await loadRemoteImage(u,{t:'url',u});toast(tr('toast.opened'))}catch(e){toast(tr('toast.openedNoImg'),4200)}});
+  el.style.pointerEvents='auto';el.append(t,b);host_.appendChild(el);
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),380)},15000);
 }
 function isImageLink(v){return /^https?:\/\/\S+$/i.test(String(v||'').trim())}
 
@@ -4938,7 +4952,11 @@ async function applySharedLink(){
       }
     }
     else if(sm&&sm.t==='gen'&&sm.q)await regenerateShared(sm);
-    else if(sm&&sm.t==='url'&&isImageLink(sm.u))await loadRemoteImage(sm.u,{t:'url',u:sm.u});
+    else if(sm&&sm.t==='url'&&isImageLink(sm.u)&&/^https:/i.test(String(sm.u).trim())){
+      // an image from another site is fetched only after a tap: an opened link must not make the
+      // visitor's browser contact a host the sender picked (tracking pixel, local network)
+      await loadSampleSource();askRemoteImage(String(sm.u).trim());showRemixChip();return true;
+    }
     else await loadSampleSource();
     toast(tr('toast.opened'));
   }catch(e){try{await loadSampleSource()}catch(_){}toast(tr('toast.openedNoImg'),4200)}
