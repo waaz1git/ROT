@@ -9,7 +9,9 @@
 //                      X-Ticket: t → { id } (content hash). No ticket, no upload: each stored image costs a
 //                      generation, so the store cannot be used as free file hosting
 //   GET  /i/<id>       a stored image, immutable
-//   PUT  /p/<id>       a 1200×630 JPEG frame of a shared look (id chosen by the client, write-once)
+//   PUT  /p/<id>?k=…   a 1200×630 JPEG frame of a shared look, write-once. The id must be the hash of the key k,
+//                      which only the sharing browser knows: a link shows the id, never the key, so nobody else
+//                      can upload or squat that preview
 //   GET  /p/<id>       that frame
 //   GET  /<id>, /s/<id> a tiny page whose link preview (og:image) is that frame; it forwards the visitor
 //                      to https://nicoflp.com/ keeping the #rot=… part of the address
@@ -28,11 +30,14 @@ const MAX_SIDE = 1152, MIN_SIDE = 64;
 const PREVIEW_W = 1200, PREVIEW_H = 630;
 const TTL = 90 * 24 * 3600;                   // images: older links fall back to redrawing
 const PREVIEW_TTL = 60 * 24 * 3600;           // previews matter while a link is being passed around
-const DAY_MAX_UPLOADS = 220;                  // ≤ ~2 KV writes each → well inside 1000 writes/day
+// KV free tier: 1000 writes/day for the whole account. Per day at most: gen 100 × 2 (counter + ticket),
+// images 100 × 3 (counter + picture + ticket delete), previews 150 × 2 → 800 writes
+const DAY_MAX_UPLOADS = 100;                  // stored generated pictures (each needs a ticket from /gen)
+const DAY_MAX_PREVIEWS = 150;
 const DAY_MAX_BYTES = 6 * 1024 * 1024;        // images: × 90 days ≈ 0.55 GB
 const DAY_MAX_PREVIEW_BYTES = 3 * 1024 * 1024; // previews: × 60 days ≈ 0.18 GB
 const ID_RX = /^[A-Za-z0-9_-]{8,32}$/;
-const DAY_MAX_GEN = 150;                      // FLUX images per day: inside the free Workers AI allowance
+const DAY_MAX_GEN = 100;                      // FLUX images per day: inside the free Workers AI allowance (with Guard + LLM)
 const FLUX = '@cf/black-forest-labs/flux-1-schnell';
 const LLM = '@cf/meta/llama-3.1-8b-instruct-fast';
 const GUARD = '@cf/meta/llama-guard-3-8b';
@@ -41,8 +46,12 @@ const GUARD = '@cf/meta/llama-guard-3-8b';
 const BLOCK_RX = /\b(nude|nudes|nudity|naked|nsfw|porn\w*|sex|sexy|sexual\w*|hentai|erotic\w*|topless|bottomless|lingerie|undress\w*|strip\w*\s+(?:naked|off)|fetish\w*|genitals?|penis|vagina|breasts?|boobs?|nipples?|butt\s*naked|upskirt|downblouse|fellatio|blowjob|handjob|cunnilingus|intercourse|orgasm\w*|making\s+love|aroused|loli\w*|shota\w*|child\s*porn|cp|csam|gore|gory|beheading|decapitat\w*|dismember\w*|disembowel\w*|mutilat\w*|severed\s+(?:head|limb|arm|leg)s?|blood\s+pool\w*)\b/i;
 const MINOR_RX = /\b(child|children|kid|kids|girl|boy|teen|teens|teenager|minor|underage|schoolgirl|schoolboy|toddler|baby|\d{1,2}\s*(?:yo|y\/o|years?\s*old|year-old))\b/i;
 const BODY_RX = /\b(bikini|swimsuit|underwear|bath|bathing|shower|bed|lingerie|kiss\w*|pose|posing|seductive|sensual|wet)\b/i;
+const CONFUSABLE = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'к': 'k', 'м': 'm', 'т': 't',
+  'н': 'h', 'в': 'b', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ɡ': 'g', 'α': 'a', 'ε': 'e', 'ο': 'o', 'ρ': 'p', 'τ': 't',
+  'υ': 'u', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'χ': 'x', 'η': 'n', 'β': 'b' };
 function normalise(s) {
   let t = String(s).normalize('NFKC').replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '').toLowerCase();
+  t = t.replace(/[\u0400-\u04ff\u0370-\u03ff]/g, c => CONFUSABLE[c] || c);   // Cyrillic / Greek look-alikes
   t = t.replace(/0/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/[4@]/g, 'a').replace(/[5$]/g, 's').replace(/7/g, 't');
   t = t.replace(/\b(?:[a-z][\s._*-]+){2,}[a-z]\b/g, m => m.replace(/[\s._*-]+/g, ''));   // "n u d e" → "nude"
   return t;
@@ -74,8 +83,9 @@ const cors = origin => ({
   'Access-Control-Max-Age': '86400',
   'Vary': 'Origin'
 });
+const HSTS = { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' };
 const json = (body, status, origin, extra) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors(origin), ...(extra || {}) } });
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', ...HSTS, ...cors(origin), ...(extra || {}) } });
 
 // Read the body but stop as soon as it exceeds the limit (chunked uploads have no Content-Length).
 async function readCapped(req, max) {
@@ -138,11 +148,14 @@ async function idFor(bytes) {
   return s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// IPv6 users get a whole /64 each, so limit per /64 instead of per address.
+// IPv6 users easily get a whole /48 (tunnel brokers hand them out free), so limit per /48. "::" is expanded first:
+// cutting "2001:db8::1" as text would give every address its own bucket.
 function netKey(ip) {
   if (!ip) return 'unknown';
-  if (ip.includes(':')) return ip.split(':').slice(0, 4).join(':') + '::/64';
-  return ip;
+  if (!ip.includes(':')) return ip;
+  const [l, r = ''] = ip.split('::'), L = l ? l.split(':') : [], R = r ? r.split(':') : [];
+  const h = [...L, ...Array(Math.max(0, 8 - L.length - R.length)).fill('0'), ...R];
+  return h.slice(0, 3).map(x => (parseInt(x, 16) || 0).toString(16)).join(':') + '::/48';
 }
 async function burstOk(env, req) {
   if (!env.RL) return true;
@@ -156,6 +169,14 @@ async function spend(env, kind, bytes, maxN, maxB) {
   if (day.n >= maxN || day.b + bytes > maxB) return false;
   await env.SHOTS.put(key, JSON.stringify({ n: day.n + 1, b: day.b + bytes }), { expirationTtl: 2 * 86400 });
   return true;
+}
+// Llama Guard on a text: 'safe', 'unsafe' or '' when it could not judge
+async function judge(env, text) {
+  try {
+    const g = await env.AI.run(GUARD, { messages: [{ role: 'user', content: 'Draw an image of: ' + text }] });
+    const v = String((g && (g.response && (g.response.safe != null ? (g.response.safe ? 'safe' : 'unsafe') : g.response))) || '').trim().toLowerCase();
+    return /^unsafe/.test(v) ? 'unsafe' : /^safe/.test(v) ? 'safe' : '';
+  } catch (e) { return ''; }
 }
 const exists = async (env, key) => !!(await env.SHOTS.get(key, { type: 'stream' }));
 
@@ -193,7 +214,20 @@ function sharePage(origin, id, hasPreview) {
 
 
 export default {
+  // any unexpected error (a KV write refused, an AI binding failure) becomes a plain 503 with CORS headers
   async fetch(req, env, ctx) {
+    try {
+      // link unfurlers often check og:image with HEAD: answer it like GET, without the body
+      if (req.method === 'HEAD') { const r = await handle(new Request(req.url, { method: 'GET', headers: req.headers }), env, null); return new Response(null, r); }
+      return await handle(req, env, ctx);
+    } catch (e) {
+      console.error(e);
+      return json({ error: 'unavailable' }, 503, req.headers.get('Origin'));
+    }
+  }
+};
+
+async function handle(req, env, ctx) {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin');
     const path = url.pathname;
@@ -213,7 +247,7 @@ export default {
           'Content-Type': m[1] === 'i' && new Uint8Array(value, 0, 1)[0] !== 0xff ? 'image/webp' : 'image/jpeg',
           'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'",
+          'Content-Security-Policy': "default-src 'none'", ...HSTS,
           'Access-Control-Allow-Origin': '*' // public, immutable: one cached copy serves every origin
         }
       });
@@ -225,7 +259,11 @@ export default {
       if (hit) return hit;
       const has = await exists(env, 'pv:' + m[1]);
       const res = new Response(sharePage(url.origin, m[1], has), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': has ? 'public, max-age=86400' : 'public, max-age=60', 'X-Content-Type-Options': 'nosniff' }
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': has ? 'public, max-age=86400' : 'public, max-age=60',
+          'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...HSTS,
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        }
       });
       remember(ctx, url, res);   // a page without its preview yet is kept only 60 s
       return res;
@@ -238,9 +276,13 @@ export default {
 
     if (req.method === 'POST' && path === '/i') {
       const t = req.headers.get('X-Ticket') || '';
-      if (!/^[A-Za-z0-9_-]{16,32}$/.test(t) || !(await env.SHOTS.get('tk:' + t))) return json({ error: 'ticket' }, 403, origin);
+      if (!/^[A-Za-z0-9_-]{16,32}$/.test(t)) return json({ error: 'ticket' }, 403, origin);
       if ((+req.headers.get('Content-Length') || 0) > MAX_BYTES) return json({ error: 'too_large' }, 413, origin);
       if (!(await burstOk(env, req))) return json({ error: 'rate_limited' }, 429, origin);
+      // the ticket is used up before the body is read: parallel requests with one ticket cannot all pass.
+      // (KV is eventually consistent, so another location may still see it for up to a minute; the burst limit covers that)
+      if (!(await env.SHOTS.get('tk:' + t))) return json({ error: 'ticket' }, 403, origin);
+      await env.SHOTS.delete('tk:' + t); // one picture per ticket
       const bytes = await readCapped(req, MAX_BYTES);
       if (!bytes) return json({ error: 'too_large' }, 413, origin);
       const dim = webpSize(bytes) || jpegSize(bytes);
@@ -250,7 +292,6 @@ export default {
         if (!(await spend(env, 'img', bytes.length, DAY_MAX_UPLOADS, DAY_MAX_BYTES))) return json({ error: 'budget' }, 429, origin);
         await env.SHOTS.put(key, bytes, { expirationTtl: TTL, metadata: { at: Date.now() } });
       }
-      await env.SHOTS.delete('tk:' + t); // one picture per ticket
       return json({ id }, 201, origin);
     }
     if (req.method === 'POST' && path === '/gen') {
@@ -265,18 +306,22 @@ export default {
       if (blockedWords(q)) return json({ error: 'censored' }, 422, origin);
       if (!(await spend(env, 'gen', 0, DAY_MAX_GEN, 1))) return json({ error: 'budget' }, 429, origin);
       // Llama Guard decides on the request; an error or an unclear answer is a refusal (the site then uses the Horde)
-      let verdict = '';
-      try { const g = await env.AI.run(GUARD, { messages: [{ role: 'user', content: 'Draw an image of: ' + q }] }); verdict = String((g && (g.response && (g.response.safe != null ? (g.response.safe ? 'safe' : 'unsafe') : g.response))) || '').trim().toLowerCase(); }
-      catch (e) { return json({ error: 'unavailable' }, 503, origin); }
-      if (/^unsafe/.test(verdict)) return json({ error: 'censored' }, 422, origin);
-      if (!/^safe/.test(verdict)) return json({ error: 'unavailable' }, 503, origin);
+      const verdict = await judge(env, q);
+      if (verdict === 'unsafe') return json({ error: 'censored' }, 422, origin);
+      if (verdict !== 'safe') return json({ error: 'unavailable' }, 503, origin);
       let prompt = q;
       try {
         const r = await env.AI.run(LLM, { messages: [{ role: 'system', content: style ? SUBJECT : ENHANCE }, { role: 'user', content: q }], max_tokens: 140, temperature: 0.6 });
         const t = String((r && r.response) || '').replace(/[*_`#>]/g, '').replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ');
         // a refusal in any wording counts, not only a reply that starts with BLOCKED
         if (/\bBLOCKED\b/i.test(t) || /^(i'?m sorry|sorry|i can(?:no|')t|i cannot|i won'?t|i'?m (?:not able|unable)|as an ai)/i.test(t)) return json({ error: 'censored' }, 422, origin);
-        if (t.length >= 12 && t.length <= 700 && !blockedWords(t)) prompt = t;
+        // FLUX draws the rewrite, not the request: the rewrite is judged too (a steered rewrite is refused,
+        // a guard error falls back to the words already judged)
+        if (t.length >= 12 && t.length <= 700 && !blockedWords(t)) {
+          const v2 = await judge(env, t);
+          if (v2 === 'unsafe') return json({ error: 'censored' }, 422, origin);
+          if (v2 === 'safe') prompt = t;
+        }
       } catch (e) { /* the guard passed: draw the words as typed */ }
       if (style) prompt = prompt.replace(/[.\s]+$/, '') + ', ' + style;
       let out;
@@ -297,6 +342,8 @@ export default {
     }
 
     if (req.method === 'PUT' && (m = path.match(/^\/p\/([A-Za-z0-9_-]{12,32})$/))) {
+      const k = url.searchParams.get('k') || '';
+      if (!/^[A-Za-z0-9_-]{22,43}$/.test(k) || (await idFor(new TextEncoder().encode(k))) !== m[1]) return json({ error: 'key' }, 403, origin);
       if ((+req.headers.get('Content-Length') || 0) > MAX_PREVIEW) return json({ error: 'too_large' }, 413, origin);
       if (!(await burstOk(env, req))) return json({ error: 'rate_limited' }, 429, origin);
       const bytes = await readCapped(req, MAX_PREVIEW);
@@ -305,7 +352,7 @@ export default {
       if (!d || d.w !== PREVIEW_W || d.h !== PREVIEW_H) return json({ error: 'not_a_preview' }, 415, origin);
       const key = 'pv:' + m[1];
       if (await exists(env, key)) return json({ error: 'taken' }, 409, origin); // write-once
-      if (!(await spend(env, 'pv', bytes.length, DAY_MAX_UPLOADS, DAY_MAX_PREVIEW_BYTES))) return json({ error: 'budget' }, 429, origin);
+      if (!(await spend(env, 'pv', bytes.length, DAY_MAX_PREVIEWS, DAY_MAX_PREVIEW_BYTES))) return json({ error: 'budget' }, 429, origin);
       await env.SHOTS.put(key, bytes, { expirationTtl: PREVIEW_TTL });
       return json({ id: m[1] }, 201, origin);
     }
@@ -313,5 +360,4 @@ export default {
     if (req.method === 'POST' && (path === '/g' || path === '/g/report')) return json({ error: 'gallery_closed' }, 410, origin);
 
     return json({ error: 'not_found' }, 404, origin);
-  }
-};
+}
