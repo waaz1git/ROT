@@ -84,7 +84,7 @@ const Clip=(()=>{
         const bwid=ww/N;
         for(let k=0;k<N;k++){
           const a=Math.max(.04,v[k])*hh,played=k/N<=prog;
-          c.fillStyle=played?'rgba(216,255,79,.95)':'rgba(255,255,255,.55)';
+          c.fillStyle=played?'rgba(255,229,222,.95)':'rgba(255,255,255,.55)';
           c.fillRect(x0+k*bwid,cy-a/2,Math.max(1,bwid*.62),a);
         }
       }
