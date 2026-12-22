@@ -1143,7 +1143,7 @@ body.lite .panel,body.lite .drawer,body.lite #timeline,body.lite #hud,body.lite 
 body.lite #topbar{background:linear-gradient(120deg,var(--glass-solid),var(--glass-solid))}
 body.lite #aurora i{animation-duration:90s}
 </style>
-<link rel="stylesheet" href="live/live.css?v=5">
+<link rel="stylesheet" href="live/live.css?v=6">
 </head>
 <body>
 
@@ -3923,7 +3923,7 @@ const UI_IT={
   'reset look':'ripristina look','clear all local data':'cancella tutti i dati locali','shortcuts':'scorciatoie','mute ·':'muto ·','png ·':'png ·','record ·':'registra ·',
   'close ·':'chiudi ·','hypnosis ·':'ipnosi ·','about':'info',
   // export viewer / misc
-  'export / ready':'export / pronto','download':'scarica','share':'condividi','distort again':'distorci ancora','close':'chiudi','drop to rot it':'rilascia per distruggerla',
+  'export / ready':'export / pronto','download':'scarica','share':'condividi','share video':'condividi video','share picture':'condividi immagine','distort again':'distorci ancora','close':'chiudi','drop to rot it':'rilascia per distruggerla',
   'photo':'foto','paint':'pittura','original':'originale','tip':'consiglio','sample loaded':'esempio caricato',
   // popup messages
   'all fx off':'effetti spenti',
@@ -7107,7 +7107,14 @@ function openViewer(data){
   const meta=$id('viewerMeta');if(meta)meta.textContent=data.meta||'EXPORT / READY';
   const dl=$id('viewerDl');
   if(dl){dl.href=data.url;dl.download=data.name||'rot-export'}
-  const share=$id('viewerShare');if(share)share.disabled=!navigator.canShare;
+  // phones that can hand the file to other apps (Instagram, TikTok, WhatsApp…) get sharing as the main button
+  const share=$id('viewerShare');
+  if(share){
+    let files=false;try{files=!!(data.blob&&navigator.canShare&&navigator.canShare({files:[new File([data.blob],data.name||'rot-export',{type:data.type||'video/mp4'})]}))}catch(e){}
+    const main=files&&matchMedia('(pointer:coarse)').matches;
+    share.disabled=!files;share.classList.toggle('main',main);share.classList.toggle('hot',main);
+    share.textContent=main?((data.type||'').indexOf('image/')===0?'SHARE PICTURE':'SHARE VIDEO'):'SHARE';
+  }
   const chain=$id('viewerChain');if(chain){chain.hidden=!data.chainable;chain.textContent=data.chainLabel||'DISTORT AGAIN'}
   const viewer=$id('viewer');
   exportViewerLastFocus=document.activeElement;
@@ -7133,7 +7140,7 @@ async function shareMedia(media){
     if(blob&&navigator.canShare){
       const file=new File([blob],name,{type});
       if(navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],title:'ROT — '+name,text:'Made with ROT'});
+        await navigator.share({files:[file],title:'ROT — '+name,text:'Made with ROT — nicoflp.com'});
         toast('<b>SHARED</b>');
         return;
       }
@@ -7968,18 +7975,18 @@ else startApp();
 
 </script>
 <!-- ROT Live: autopilot, mutation, MIDI, scenes, sequencer, quick clip, quick play (they use the globals above) -->
-<script src="live/core.js?v=4"></script>
-<script src="live/autopilot.js?v=4"></script>
-<script src="live/mutate.js?v=4"></script>
-<script src="live/scenes.js?v=4"></script>
-<script src="live/seq.js?v=4"></script>
-<script src="live/midi.js?v=4"></script>
-<script src="live/clip.js?v=4"></script>
-<script src="live/quick.js?v=4"></script>
-<script src="live/ui.js?v=4"></script>
-<script src="live/presets.js?v=4"></script>
-<script src="live/export.js?v=4"></script>
-<script src="live/modes.js?v=4"></script>
-<script src="live/motion.js?v=4"></script>
+<script src="live/core.js?v=5"></script>
+<script src="live/autopilot.js?v=5"></script>
+<script src="live/mutate.js?v=5"></script>
+<script src="live/scenes.js?v=5"></script>
+<script src="live/seq.js?v=5"></script>
+<script src="live/midi.js?v=5"></script>
+<script src="live/clip.js?v=5"></script>
+<script src="live/quick.js?v=5"></script>
+<script src="live/ui.js?v=5"></script>
+<script src="live/presets.js?v=5"></script>
+<script src="live/export.js?v=5"></script>
+<script src="live/modes.js?v=5"></script>
+<script src="live/motion.js?v=5"></script>
 </body>
 </html>

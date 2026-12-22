@@ -5,13 +5,14 @@
 // layer, so they are in the exported file, not only on screen.
 'use strict';
 const Clip=(()=>{
-  const S=Live.part('clip',{fmt:'1080x1920',bars:8,secs:10,start:'here',recipe:'__current',ap:'keep',wave:'bottom',text:'',textPos:'bottom',textSize:'m'});
+  const S=Live.part('clip',{fmt:'1080x1920',bars:8,secs:10,start:'here',recipe:'__current',ap:'keep',wave:'bottom',text:'',textPos:'bottom',textSize:'m',sig:false});
   const FMTS=[['1080x1920','9:16'],['1080x1350','4:5'],['1080x1080','1:1'],['1920x1080','16:9']];
   if(!FMTS.some(f=>f[0]===S.fmt))S.fmt='1080x1920';
   S.bars=[4,8,16,32].includes(+S.bars)?+S.bars:8;S.secs=[6,10,15,30].includes(+S.secs)?+S.secs:10;
   if(!['here','top','range'].includes(S.start))S.start='here';if(!['keep','follow','direct','chaos','off'].includes(S.ap))S.ap='keep';
   if(!['bottom','center','off'].includes(S.wave))S.wave='bottom';if(!['top','center','bottom'].includes(S.textPos))S.textPos='bottom';
-  if(!['s','m','l'].includes(S.textSize))S.textSize='m';S.text=String(S.text).slice(0,60);
+  if(!['s','m','l'].includes(S.textSize))S.textSize='m';S.text=String(S.text).slice(0,60);S.sig=S.sig===true;
+  const SIG_SECS=1.4;let sigT0=0; // the optional signature covers the end of the clip; sigT0: start of a clip without music
   const OVL={tex:null}; // the object handed to the engine every frame (no per-frame allocation)
   let cvRect=null;const readRect=()=>{const c=$id('cv');cvRect=c?c.getBoundingClientRect():{left:0,top:0,width:innerWidth,height:innerHeight}};
   let mode=null; // null | 'preview' | 'export'
@@ -40,7 +41,15 @@ const Clip=(()=>{
 
   // ---- overlay layer (canvas → texture in the final pass)
   function fmtSize(){const [w,h]=S.fmt.split('x').map(Number);return {w,h}}
-  function needOverlay(){return mode&&((S.wave!=='off'&&Music.hasTrack())||S.text.trim())}
+  function needOverlay(){return mode&&((S.wave!=='off'&&Music.hasTrack())||S.text.trim()||S.sig)}
+  // 0 → 1 as the signature fades in over the last seconds of the clip
+  function sigAlpha(win,prog,exp){
+    if(!S.sig)return 0;
+    let left;
+    if(win)left=win.len*(1-prog)/(Music.settings.rate||1);
+    else{if(exp&&!REC.active)return 0;const t0=exp?REC.startedAt:sigT0;left=S.secs-(performance.now()-t0)/1000}
+    return clamp((SIG_SECS-left)/.3,0,1);
+  }
   function overlayTick(ctx){
     if(!needOverlay()){if(ctx.out.overlay)ctx.out.overlay=null;if(ov&&!mode)dropOverlay();return}
     const exp=Engine.isExporting(),f=fmtSize();
@@ -59,8 +68,9 @@ const Clip=(()=>{
     const win=ov.win||window_();ov.win=win;
     const prog=win&&win.len>0?clamp((Music.currentTime()-win.a)/win.len,0,1):0;
     const px=Math.round(prog*240);
-    const key=[cw,ch,bx,by,S.text,S.textPos,S.textSize,S.wave,px].join('|');
-    if(key!==ov.key){ov.key=key;draw(bx,by,bw,bh,prog,win);ov.tex.needsUpdate=true}
+    const sig=Math.round(sigAlpha(win,prog,exp)*10)/10;
+    const key=[cw,ch,bx,by,S.text,S.textPos,S.textSize,S.wave,px,sig].join('|');
+    if(key!==ov.key){ov.key=key;draw(bx,by,bw,bh,prog,win,sig);ov.tex.needsUpdate=true}
     OVL.tex=ov.tex;ctx.out.overlay=OVL;
   }
   function peaks(win){
@@ -73,7 +83,7 @@ const Clip=(()=>{
     for(let k=0;k<N;k++)v[k]/=mx;
     ov.peaks={id,v,buf};return v;
   }
-  function draw(bx,by,bw,bh,prog,win){
+  function draw(bx,by,bw,bh,prog,win,sig){
     const c=ov.ctx;c.clearRect(0,0,ov.w,ov.h);
     const css=getComputedStyle(document.documentElement);
     const fd=(css.getPropertyValue('--fd')||'sans-serif').trim(),fm=(css.getPropertyValue('--fm')||'monospace').trim();
@@ -89,7 +99,19 @@ const Clip=(()=>{
         }
       }
     }
-    const t=S.text.trim();
+    // the signature takes the centre; a centred text steps aside for it
+    if(sig>0){
+      const u=Math.min(bw,bh),cx=bx+bw/2,cy=by+bh/2;
+      c.save();c.globalAlpha=sig;
+      const g=c.createRadialGradient(cx,cy,0,cx,cy,u*.55);g.addColorStop(0,'rgba(20,7,10,.8)');g.addColorStop(1,'rgba(20,7,10,0)');
+      c.fillStyle=g;c.fillRect(bx,by,bw,bh);
+      c.textAlign='center';c.textBaseline='middle';
+      c.font='500 '+Math.round(u*.03)+'px '+fm;c.fillStyle='#FFB29D';c.fillText('MADE WITH',cx,cy-u*.115);
+      c.font='800 '+Math.round(u*.17)+'px '+fd;c.fillStyle='#FFE5DE';c.fillText('ROT',cx,cy);
+      c.font='500 '+Math.round(u*.036)+'px '+fm;c.fillStyle='#FFE5DE';c.fillText('nicoflp.com',cx,cy+u*.12);
+      c.restore();
+    }
+    const t=sig>0&&S.textPos==='center'?'':S.text.trim();
     if(t){
       const size=bh*({s:.038,m:.06,l:.09}[S.textSize]||.06);
       c.font='800 '+Math.round(size)+'px '+fd;c.textAlign='center';c.textBaseline='middle';
@@ -131,7 +153,7 @@ const Clip=(()=>{
     close();mode='preview';setup();guide(true);sync();
     const win=window_();
     if(win){await Music.seekTo(win.a);if(mode!=='preview')return;Music.play();stopT=setTimeout(()=>{if(mode==='preview'){Music.pause();stop()}},win.len/(Music.settings.rate||1)*1000+200)}
-    else stopT=setTimeout(stop,S.secs*1000);
+    else{sigT0=performance.now();stopT=setTimeout(stop,S.secs*1000)}
     toast('<b>PREVIEW</b> — '+FMTS.find(x=>x[0]===S.fmt)[1]+' · press Esc or the Clip button to stop',3000);
   }
   function stop(){if(mode==='preview'){Music.pause();teardown(false)}}
@@ -182,6 +204,8 @@ const Clip=(()=>{
     body.appendChild(L.h('div',{class:'qc-two'},[
       L.seg('Text position',[['top','TOP'],['center','MIDDLE'],['bottom','BOTTOM']],S.textPos,v=>{S.textPos=v;Live.save()}),
       L.seg('Text size',[['s','S'],['m','M'],['l','L']],S.textSize,v=>{S.textSize=v;Live.save()})]));
+    const sg=L.h('input',{type:'checkbox',id:'qcSig'});sg.checked=S.sig;sg.addEventListener('change',()=>{S.sig=sg.checked;Live.save()});
+    body.appendChild(L.h('label',{class:'qc-sig'},[sg,L.h('span',{text:'End with “made with ROT · nicoflp.com”'})]));
     card.appendChild(body);
     el.info=L.h('p',{class:'section-desc qc-info'});card.appendChild(el.info);
     card.appendChild(L.h('div',{class:'btn-grid'},[L.btn('▶ PREVIEW',preview),L.btn('● EXPORT CLIP',exportClip,'hot')]));
