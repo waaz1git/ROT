@@ -3847,6 +3847,7 @@ const I18N={
     'toast.busy':'<b>TOO MANY REQUESTS</b> — wait a few seconds and try again',
     'toast.gen':'<b>IMAGE GENERATED</b> — now break it','toast.linkImg':'<b>IMAGE LOADED</b> — from link',
     'toast.cors':'<b>CAN\u2019T USE THAT IMAGE</b> — the site hosting it blocks other sites; download it and upload the file',
+    'toast.crowded':'<b>QUEUE TOO LONG</b> — the free image network is very busy right now, try again later or load a picture',
     'toast.genFail':'<b>GENERATION FAILED</b> — the image service did not answer, try again',
     'toast.linkFail':'<b>LINK NOT LOADED</b> — check that it points straight to an image (.jpg, .png, .webp)',
     'share.text':'Look what I broke on ROT','share.manual':'Copy this link:',
@@ -3894,6 +3895,7 @@ const I18N={
     'toast.busy':'<b>TROPPE RICHIESTE</b> — aspetta qualche secondo e riprova','eh.gen':'✦ Genera da un testo','src.gen':'✦ TESTO → IMMAGINE',
     'toast.gen':'<b>IMMAGINE GENERATA</b> — ora distruggila','toast.linkImg':'<b>IMMAGINE CARICATA</b> — dal link',
     'toast.cors':'<b>IMMAGINE NON UTILIZZABILE</b> — il sito che la ospita blocca gli altri siti; scaricala e caricala come file',
+    'toast.crowded':'<b>CODA TROPPO LUNGA</b> — la rete gratuita delle immagini è molto affollata, riprova più tardi o carica una foto',
     'toast.genFail':'<b>GENERAZIONE FALLITA</b> — il servizio non ha risposto, riprova',
     'toast.linkFail':'<b>LINK NON CARICATO</b> — controlla che porti direttamente a un\u2019immagine (.jpg, .png, .webp)',
     'share.btn':'Condividi','share.text':'Guarda cosa ho distrutto su ROT','share.manual':'Copia questo link:',
@@ -4699,10 +4701,13 @@ async function hordeGenerate(q,seed,w,h,onStatus){
   const t0=performance.now();
   for(;;){
     await sleep(2200);
-    if(performance.now()-t0>150000){fetch(HORDE+'/generate/status/'+job.id,{method:'DELETE',headers:HORDE_HEAD}).catch(()=>{});throw new Error('timeout')}
+    const giveUp=why=>{fetch(HORDE+'/generate/status/'+job.id,{method:'DELETE',headers:HORDE_HEAD}).catch(()=>{});throw new Error(why)};
+    if(performance.now()-t0>150000)giveUp('timeout');
     const c=await hordeJSON('/generate/check/'+job.id);
     if(c.faulted)throw new Error('faulted');
     if(c.done)break;
+    // a queue far longer than we would wait: say so now instead of after two and a half minutes
+    if(+c.wait_time>300&&c.queue_position>0)giveUp('crowded');
     if(onStatus)onStatus(c);
   }
   const st=await hordeJSON('/generate/status/'+job.id);
@@ -4908,7 +4913,7 @@ function closeGen(){const g=$id('gen');GenFx.stop();g.classList.remove('on','bus
     }catch(err){
       GenFx.stop();g.classList.remove('busy','reveal');
       const m=err&&err.message;
-      toast(m==='cors'?tr('toast.cors'):isImageLink(raw)?tr('toast.linkFail'):m==='censored'?tr('toast.censored'):(err&&err.status===429)?tr('toast.busy'):tr('toast.genFail'),4600);
+      toast(m==='cors'?tr('toast.cors'):isImageLink(raw)?tr('toast.linkFail'):m==='censored'?tr('toast.censored'):(err&&err.status===429)?tr('toast.busy'):m==='crowded'?tr('toast.crowded'):tr('toast.genFail'),4600);
     }
   });
   ['btnGen','ehGen'].forEach(id=>{const b=$id(id);if(b)b.addEventListener('click',openGen)});
