@@ -14,10 +14,10 @@ const Autopilot=(()=>{
   S.phrase=[4,8,16].includes(+S.phrase)?+S.phrase:8;
   // which effects each part of the music drives (FOLLOW / CHAOS)
   const BAND={OPTICAL:'bass',SIGNAL:'snare',LIGHT:'high',LAB:'energy'};
-  const GEO=['liquid','fluid','ripple','fish','disp','flesh','melt','fracture','kaleido','mirror'];
-  const SIG=['rgb','ca','glitch','tear','mosh','comp','sort','vhs','collapse','transmission'];
-  const LIT=['bloom','prism','edge','glare','ghost','fb','leak'];
-  const LAB=['parasite','void','blackout','post','decay'];
+  const GEO=['liquid','fluid','ripple','fish','disp','flesh','melt','fracture','kaleido','mirror','vortex','glass'];
+  const SIG=['rgb','ca','glitch','tear','mosh','comp','sort','vhs','collapse','transmission','rain'];
+  const LIT=['bloom','prism','edge','glare','ghost','fb','leak','riso','thermal'];
+  const LAB=['parasite','void','blackout','post','decay','burn'];
 
   const st={section:'idle',secSince:0,eS:0,eM:0,eL:0,quietFor:0,dropUntil:0,build:0,prevP:{},lastBar:-1,barCount:0,
     kicks:[],snares:[],hats:[],theme:[],themeBar:-99,hueEnv:0,hueTarget:0,lastUi:0,src:'none',bass:0,mid:0,high:0,mBass:0,hit:{k:0,s:0,h:0}};
