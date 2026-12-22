@@ -46,6 +46,7 @@
     'format · 1080p · 60 fps':'formato · 1080p · 60 fps','length':'durata','length without a track':'durata senza brano','start':'inizio',
     'at the current position (next downbeat)':'dalla posizione attuale (prossimo battere)','from the top of the track':'dall’inizio del brano','from the export range':'dall’intervallo di esportazione',
     'recipe':'ricetta','autopilot during the clip':'autopilota durante la clip','leave as it is':'lascia com’è','waveform':'forma d’onda','at the bottom':'in basso','in the middle':'al centro','none':'nessuna',
+    'end with “made with rot · nicoflp.com”':'Chiudi con “made with ROT · nicoflp.com”',
     'text':'testo','text position':'posizione testo','text size':'dimensione testo','top':'in alto','middle':'centro','bottom':'in basso','▶ preview':'▶ anteprima','● export clip':'● esporta clip',
     'no track':'nessun brano','load a track or the demo beat; without one the clip is silent.':'Carica un brano o il beat demo: senza, la clip è muta.',
     'text on the clip (artist, title, release date…)':'testo sulla clip (artista, titolo, data di uscita…)',

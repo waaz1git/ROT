@@ -398,6 +398,14 @@ input::placeholder,textarea::placeholder{color:var(--dim);opacity:.8}
 .fx-name{font:400 8.5px/1.3 var(--fm);letter-spacing:.04em;color:var(--mu);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:color var(--t)}
 .fx-row:hover .fx-name{color:var(--tx)}
 .fx-val{font:400 7.5px/1 var(--fm);color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+/* switching an effect on sweeps a coral light across its row */
+.fx-row.lit{background:linear-gradient(100deg,transparent 35%,rgba(255,128,106,.34) 48%,rgba(255,229,222,.2) 52%,transparent 65%) no-repeat;background-size:300% 100%;animation:fxLit .8s var(--ease) both}
+@keyframes fxLit{from{background-position:100% 0}to{background-position:0 0}}
+/* recipe cards catch the light under the pointer */
+.p-shine{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,229,222,.3) 50%,transparent 60%);transform:translateX(-120%)}
+@media(hover:hover){.preset:hover .p-shine{transform:translateX(120%);transition:transform .75s var(--ease)}}
+@media(prefers-reduced-motion:reduce){.fx-row.lit{animation:none;background:none}.p-shine{display:none}}
+body.reduce-motion .fx-row.lit{animation:none;background:none}body.reduce-motion .p-shine{display:none}
 .fx-row.new .fx-name::after{content:"NEW";font-size:5.5px;color:var(--lime);border:1px solid rgba(255,229,222,.3);padding:1px 3px;margin-left:4px;border-radius:4px;letter-spacing:.08em}
 .fx-row input[type=range]{height:15px}
 @media (pointer:coarse){input[type=checkbox]{width:20px;height:20px}.fx-row input[type=checkbox]{width:22px;height:22px;flex:0 0 22px}}
@@ -1143,7 +1151,7 @@ body.lite .panel,body.lite .drawer,body.lite #timeline,body.lite #hud,body.lite 
 body.lite #topbar{background:linear-gradient(120deg,var(--glass-solid),var(--glass-solid))}
 body.lite #aurora i{animation-duration:90s}
 </style>
-<link rel="stylesheet" href="live/live.css?v=5">
+<link rel="stylesheet" href="live/live.css?v=6">
 </head>
 <body>
 
@@ -1171,7 +1179,7 @@ body.lite #aurora i{animation-duration:90s}
     <div class="brand-mark" aria-hidden="true"><i></i></div>
     <div>
       <div class="brand-word">ROT<sup>®</sup></div>
-      <div class="brand-sub">Distortion instrument / v2.2</div>
+      <div class="brand-sub">Distortion instrument / v2.3</div>
     </div>
   </div>
   <div id="ticker" aria-hidden="true">
@@ -1620,7 +1628,7 @@ body.lite #aurora i{animation-duration:90s}
     </div>
     <div class="set-group">
       <h3>About</h3>
-      <p class="set-note">ROT 2.2 — a single-file WebGL distortion instrument with a completely rebuilt aurora-glass interface. Three.js r128. Every frame is generated locally.</p>
+      <p class="set-note">ROT 2.3 — a single-file WebGL distortion instrument with a completely rebuilt aurora-glass interface. Three.js r128. Every frame is generated locally.</p>
     </div>
   </div>
 </aside>
@@ -1649,7 +1657,7 @@ body.lite #aurora i{animation-duration:90s}
     <div class="intro-sub"><span data-i18n="intro.sub">AN INSTRUMENT FOR BEAUTIFUL DAMAGE</span><em data-i18n="intro.skip">press anywhere to skip</em></div>
     <div class="intro-warn" data-i18n="intro.warn">⚠ Contains flashing lights &amp; strobe effects</div>
     <div class="intro-bar"><i id="introBar"></i></div>
-    <div class="intro-meta"><span id="introPct">00%</span><span>BUILD 2.2.0 / WEBGL</span></div>
+    <div class="intro-meta"><span id="introPct">00%</span><span>BUILD 2.3.0 / WEBGL</span></div>
     <div id="introLog">BOOTING SHADER CORE…</div>
   </div>
   <button id="skipIntro">SKIP →</button>
@@ -1828,30 +1836,36 @@ const FX=[
   {id:'disp',   name:'Texture displacement',def:.25,on:false,cat:'OPTICAL'},
   {id:'comp',   name:'Macroblocking',     def:.30, on:false, cat:'SIGNAL'},
   {id:'post',   name:'Posterize / dither',def:.20, on:false, cat:'SIGNAL'},
-  {id:'kaleido',name:'Kaleidoscope',      def:.35, on:false, cat:'OPTICAL', isNew:true},
-  {id:'fluid',  name:'Fluid warp',        def:.40, on:false, cat:'OPTICAL', isNew:true},
-  {id:'ghost',  name:'Ghost echo',        def:.20, on:false, cat:'OPTICAL', isNew:true},
-  {id:'parallax',name:'Fake parallax',    def:.30, on:false, cat:'OPTICAL', isNew:true},
-  {id:'mirror', name:'Mirror fold',       def:.30, on:false, cat:'OPTICAL', isNew:true},
-  {id:'ripple', name:'Ripple field',      def:.30, on:false, cat:'OPTICAL', isNew:true},
-  {id:'prism',  name:'Prismatic light',   def:.35, on:false, cat:'LIGHT',   isNew:true},
-  {id:'edge',   name:'Neon contours',     def:.35, on:false, cat:'LIGHT',   isNew:true},
-  {id:'glare',  name:'Anamorphic glare',  def:.30, on:false, cat:'LIGHT',   isNew:true},
-  {id:'tear',   name:'Scan tear',         def:.25, on:false, cat:'SIGNAL', isNew:true},
-  {id:'ascii',  name:'ASCII / halftone',  def:.00, on:false, cat:'SIGNAL', isNew:true},
-  {id:'bloom',  name:'Bloom / glow',      def:.30, on:false, cat:'LIGHT',  isNew:true},
-  {id:'dirt',   name:'Lens dirt',         def:.20, on:false, cat:'LIGHT',  isNew:true},
-  {id:'decay',  name:'Decay over time',   def:.15, on:false, cat:'LIGHT',  isNew:true},
+  {id:'kaleido',name:'Kaleidoscope',      def:.35, on:false, cat:'OPTICAL'},
+  {id:'fluid',  name:'Fluid warp',        def:.40, on:false, cat:'OPTICAL'},
+  {id:'ghost',  name:'Ghost echo',        def:.20, on:false, cat:'OPTICAL'},
+  {id:'parallax',name:'Fake parallax',    def:.30, on:false, cat:'OPTICAL'},
+  {id:'mirror', name:'Mirror fold',       def:.30, on:false, cat:'OPTICAL'},
+  {id:'ripple', name:'Ripple field',      def:.30, on:false, cat:'OPTICAL'},
+  {id:'vortex', name:'Vortex',            def:.45, on:false, cat:'OPTICAL', isNew:true},
+  {id:'glass',  name:'Ribbed glass',      def:.45, on:false, cat:'OPTICAL', isNew:true},
+  {id:'rain',   name:'Pixel rain',        def:.50, on:false, cat:'SIGNAL',  isNew:true},
+  {id:'riso',   name:'Riso print',        def:.70, on:false, cat:'LIGHT',   isNew:true},
+  {id:'thermal',name:'Heat vision',       def:.70, on:false, cat:'LIGHT',   isNew:true},
+  {id:'prism',  name:'Prismatic light',   def:.35, on:false, cat:'LIGHT'},
+  {id:'edge',   name:'Neon contours',     def:.35, on:false, cat:'LIGHT'},
+  {id:'glare',  name:'Anamorphic glare',  def:.30, on:false, cat:'LIGHT'},
+  {id:'tear',   name:'Scan tear',         def:.25, on:false, cat:'SIGNAL'},
+  {id:'ascii',  name:'ASCII / halftone',  def:.00, on:false, cat:'SIGNAL'},
+  {id:'bloom',  name:'Bloom / glow',      def:.30, on:false, cat:'LIGHT'},
+  {id:'dirt',   name:'Lens dirt',         def:.20, on:false, cat:'LIGHT'},
+  {id:'decay',  name:'Decay over time',   def:.15, on:false, cat:'LIGHT'},
   // ROT LAB: original effects
-  {id:'flesh',  name:'Flesh warp',        def:.45, on:false, cat:'LAB', isNew:true},
-  {id:'melt',   name:'Reality melt',      def:.40, on:false, cat:'LAB', isNew:true},
-  {id:'fracture',name:'Fracture',         def:.40, on:false, cat:'LAB', isNew:true},
-  {id:'parasite',name:'Parasite',         def:.40, on:false, cat:'LAB', isNew:true},
-  {id:'void',   name:'Void',              def:.35, on:false, cat:'LAB', isNew:true},
-  {id:'collapse',name:'Chromatic collapse',def:.40,on:false, cat:'LAB', isNew:true},
-  {id:'leak',   name:'Memory leak',       def:.40, on:false, cat:'LAB', isNew:true},
-  {id:'transmission',name:'Bad transmission',def:.40,on:false,cat:'LAB', isNew:true},
-  {id:'blackout',name:'Blackout',         def:.25, on:false, cat:'LAB', isNew:true}
+  {id:'flesh',  name:'Flesh warp',        def:.45, on:false, cat:'LAB'},
+  {id:'melt',   name:'Reality melt',      def:.40, on:false, cat:'LAB'},
+  {id:'fracture',name:'Fracture',         def:.40, on:false, cat:'LAB'},
+  {id:'parasite',name:'Parasite',         def:.40, on:false, cat:'LAB'},
+  {id:'void',   name:'Void',              def:.35, on:false, cat:'LAB'},
+  {id:'collapse',name:'Chromatic collapse',def:.40,on:false, cat:'LAB'},
+  {id:'leak',   name:'Memory leak',       def:.40, on:false, cat:'LAB'},
+  {id:'transmission',name:'Bad transmission',def:.40,on:false,cat:'LAB'},
+  {id:'blackout',name:'Blackout',         def:.25, on:false, cat:'LAB'},
+  {id:'burn',   name:'Burn',              def:.45, on:false, cat:'LAB', isNew:true}
 ];
 const FXMAP=Object.fromEntries(FX.map(f=>[f.id,f]));
 const CATS=['OPTICAL','SIGNAL','LIGHT','LAB'];
@@ -1967,7 +1981,25 @@ const BUILTIN_PRESETS=[
   m:{speed:.85,chaos:.6,gfreq:.6}},
  {name:'Final transmission',tag:'SIGNAL',hue:350,
   fx:{skip:.6,glitch:.8,vhs:.75,comp:.6,post:.5,rgb:.6,ca:.5,tear:.5,mosh:.5,bloom:.4},
-  m:{speed:1.1,chaos:.7,rnd:.7,gfreq:.75}}
+  m:{speed:1.1,chaos:.7,rnd:.7,gfreq:.75}},
+ {name:'Drain',tag:'OPTIC',hue:16,
+  fx:{vortex:.75,ca:.35,bloom:.35,liquid:.2,dirt:.15},
+  m:{speed:.7,chaos:.4}},
+ {name:'Shower door',tag:'GLASS',hue:200,
+  fx:{glass:.7,ca:.25,bloom:.4,glare:.25,ghost:.2},
+  m:{speed:.6,chaos:.3}},
+ {name:'Pixel storm',tag:'DATA',hue:110,
+  fx:{rain:.85,comp:.25,rgb:.25,bloom:.45},
+  m:{speed:1,chaos:.5,gfreq:.5}},
+ {name:'Coral print',tag:'PRINT',hue:10,
+  fx:{riso:.95,liquid:.12},
+  m:{speed:.5,chaos:.3}},
+ {name:'Night hunter',tag:'HEAT',hue:40,
+  fx:{thermal:.95,vhs:.3,bloom:.35,ghost:.2},
+  m:{speed:.8,chaos:.4}},
+ {name:'Cigarette burn',tag:'HEAT',hue:20,
+  fx:{burn:.6,decay:.35,bloom:.4,dirt:.3,vhs:.2},
+  m:{speed:.7,chaos:.4}}
 ];
 
 
@@ -2034,6 +2066,19 @@ void main(){
   vec2 rp0=(uv-.5)*vec2(uAsp,1.);float rr=length(rp0);
   float rw=sin(rr*30.-t*3.4)*exp(-rr*2.4)*u_ripple*.02;
   uv+=normalize(rp0+vec2(1e-5))*rw;
+ }
+ if(u_vortex>.001){
+  // the picture spins down a drain that leans toward the pointer
+  vec2 vc=vec2(.5)+(uMouse-.5)*.35;vec2 vd=(uv-vc)*vec2(uAsp,1.);float vr=length(vd);
+  float va2=u_vortex*7.*exp(-vr*3.2)*(.75+.25*sin(t*.6)+uAudio*.35);float vs=sin(va2),vcs=cos(va2);
+  uv=vc+mat2(vcs,-vs,vs,vcs)*vd*(1.-.18*u_vortex*exp(-vr*5.))/vec2(uAsp,1.);
+ }
+ float ribE=0.;
+ if(u_glass>.001){
+  // fluted glass: every rib is a small lens; the ribs drift slowly
+  float gn=mix(46.,16.,clamp(u_glass,0.,1.))*uAsp*.6;float gx=uv.x*gn+t*.12;float gf=fract(gx)-.5;
+  uv.x+=(gf*1.5-gf*gf*gf*3.)*u_glass*2.2/gn;uv.y+=(n(vec2(floor(gx)*3.1,uv.y*5.+t*.2))-.5)*.03*u_glass;
+  ribE=clamp(u_glass,0.,1.)*(smoothstep(.36,.5,abs(gf))*-.35+smoothstep(.16,0.,abs(gf+.22))*.16);
  }
  // ── ROT LAB, geometry
  if(u_flesh>.001){
@@ -2134,6 +2179,41 @@ void main(){
  }
  
  
+ c*=1.+ribE;
+ if(u_rain>.001){
+  // bright pixels come loose and fall in columns, leaving a trail
+  float ra=clamp(u_rain,0.,1.);float rw=mix(150.,70.,ra);vec2 rg=vec2(floor(uv.x*rw*uAsp)+.5,floor(uv.y*rw)+.5);
+  float rs=h(vec2(rg.x,3.7));vec3 ac=vec3(0.);
+  for(int i=1;i<9;i++){float fi=float(i);vec3 s=S((rg+vec2(0.,fi*(1.5+4.*rs)))/vec2(rw*uAsp,rw));ac=max(ac,s*smoothstep(.45,.85,lum(s))*(1.-fi*.1));}
+  float head=fract(rg.y/rw*(1.+rs)+t*(.25+.5*rs)+rs*9.);
+  c=mix(c,max(c*(1.-.45*ra),ac*(.35+1.1*head*head)),step(rs,.35+.6*ra)*smoothstep(0.,.25,ra));
+ }
+ if(u_thermal>.001){
+  // heat camera: shadows are cold wine, highlights glow to white
+  float hv=clamp(lum(c)*1.08+(n(uv*vec2(uAsp,1.)*140.+t*9.)-.5)*.05,0.,1.);
+  vec3 tc=mix(vec3(.05,.01,.10),vec3(.42,.03,.30),smoothstep(0.,.25,hv));tc=mix(tc,vec3(.90,.20,.18),smoothstep(.22,.48,hv));
+  tc=mix(tc,vec3(1.,.62,.22),smoothstep(.45,.70,hv));tc=mix(tc,vec3(1.,.97,.86),smoothstep(.68,.95,hv));
+  c=mix(c,tc,clamp(u_thermal,0.,1.));
+ }
+ if(u_riso>.001){
+  // two inks and paper, each ink printed through its own dot screen and slightly out of register
+  float ria=clamp(u_riso,0.,1.);vec2 pq=vUv*vec2(uAsp,1.)*150.;vec2 off=vec2(.006,-.004)*(1.+.4*sin(t*.4));
+  float l1=lum(S(uv+off)),l2=lum(S(uv-off));
+  vec2 g1=fract(mat2(.966,-.259,.259,.966)*pq)-.5,g2=fract(mat2(.707,-.707,.707,.707)*pq)-.5;
+  float d1=smoothstep(.08,-.08,length(g1)-.78*sqrt(clamp(1.05-l1*1.15,0.,1.))),d2=smoothstep(.08,-.08,length(g2)-.80*sqrt(clamp(.62-l2*1.25,0.,1.)));
+  vec3 ink=vec3(1.,.925,.895)*(1.-.05*n(vUv*uRes*.35));ink*=mix(vec3(1.),vec3(1.,.44,.36),d1);ink*=mix(vec3(1.),vec3(.28,.10,.17),d2);
+  c=mix(c,ink,ria);
+ }
+ if(u_burn>.001){
+  // paper on fire: holes eat into the picture behind a glowing, crawling edge
+  float bua=clamp(u_burn,0.,1.);vec2 bq=uv*vec2(uAsp,1.);
+  float bf=fbm(bq*2.6+vec2(t*.03,-t*.05))+.22*(fbm(bq*11.+t*.12)-.5);
+  float bth=.16+bua*.42+.03*sin(t*.5)+uAudio*.03;float bd=bf-bth;
+  float em=exp(-abs(bd)*46.)*(.65+.5*n(bq*30.+t*2.));
+  c*=mix(1.,smoothstep(0.,.13,bd),.85);c=mix(c,vec3(.03,.008,.008),smoothstep(.008,-.02,bd));
+  c+=(vec3(1.,.36,.10)*em+vec3(1.,.85,.55)*em*em*.7)*smoothstep(0.,.12,bua);
+  float sp=step(.9965,h(floor(vec2(bq.x*90.+sin(t+uv.y*6.),bq.y*90.-t*14.))));c+=vec3(1.,.55,.2)*sp*smoothstep(.22,-.02,bd)*bua;
+ }
  // ── ROT LAB, colour
  if(u_flesh>.001){
   float fl=clamp(u_flesh,0.,1.);
@@ -2237,7 +2317,8 @@ void main(){
 const FRAG_FINAL=`varying vec2 vUv;
 uniform sampler2D uTex,uBloom,uAscii,uOver;
 uniform vec2 uOutRes;
-uniform float uOverOn,uInvert,uFinish,uBufAsp,uT,uBloomAmt,uDirt,uTear,uDecay,uAsciiAmt,uAsciiMode,uGrade,uVig,uSafe,uAudio,uHue2,uFlash;
+uniform float uOverOn,uInvert,uFinish,uBufAsp,uT,uBloomAmt,uDirt,uTear,uDecay,uAsciiAmt,uAsciiMode,uGrade,uVig,uSafe,uAudio,uHue2,uFlash,uReveal;
+uniform vec4 uShock;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 vec2 bufUV(vec2 u){
@@ -2254,13 +2335,23 @@ vec3 grade(vec3 c,float g){
  float l=lum(c);return mix(c,vec3(l*.82,l*1.05,l*.22),.45)*1.05;
 }
 void main(){
- vec2 uv=vUv;
+ vec2 uv=vUv;vec2 sa=vec2(uOutRes.x/max(1.,uOutRes.y),1.);float ring=0.,rv=1.;
+ // live-only transitions (never in an export): a new picture assembles out of tiles, a new look rides a shockwave
+ if(uReveal<.999){
+  vec2 g=floor(vUv*sa*20.);float q=h(g)*.35+length((vUv-.5)*sa)*.55;rv=smoothstep(q,q+.16,uReveal*1.35);
+  uv=mix((g+.5)/20./sa,uv,smoothstep(.55,1.,rv));
+ }
+ if(uShock.w>.001){
+  vec2 sd=(vUv-uShock.xy)*sa;float sr=length(sd),sb=sr-uShock.z;ring=exp(-sb*sb*110.)*uShock.w;
+  uv-=sd/max(sr,.001)/sa*ring*clamp(sb*14.,-1.,1.)*.05;
+ }
  if(uTear>.001){
   float row=floor(uv.y*72.+floor(uT*7.));
   float on=step(1.-uTear*.22,h(vec2(row,3.)));
   uv.x+=on*(h(vec2(row,9.))-.5)*.02*uTear;
  }
  vec3 c=texture2D(uTex,bufUV(uv)).rgb;
+ if(ring>.002){vec2 so=(vUv-uShock.xy)*ring*.03;c.r=texture2D(uTex,bufUV(uv+so)).r;c.b=texture2D(uTex,bufUV(uv-so)).b;c+=vec3(1.,.50,.41)*ring*.16;}
  float dirt=0.;
  vec2 dp=uv*vec2(uOutRes.x/uOutRes.y,1.);
  dirt+=smoothstep(.055,0.,length(fract(dp*2.7+vec2(.13,.57))-.5));
@@ -2302,6 +2393,7 @@ void main(){
  if(uSafe>.5){float l=lum(c);c=mix(c,vec3(l),.08);c=min(c,vec3(1.35));}
  if(abs(uHue2)>.0001){float l=lum(c);c=mix(c,vec3(l)*vec3(1.15,.85,.85),clamp(abs(uHue2)*.15,0.,.2));}
  if(uInvert>.001)c=mix(c,1.-c,clamp(uInvert,0.,1.));
+ if(rv<1.)c=mix(vec3(.05,.016,.024),c,rv)+vec3(1.,.50,.41)*rv*(1.-rv)*1.3;
  if(uOverOn>.5){vec4 ov=texture2D(uOver,vUv);c=mix(c,ov.rgb,ov.a);}
  if(uFlash>.0001)c=mix(c,vec3(1.,.97,.92),clamp(uFlash,0.,1.));
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
@@ -2470,7 +2562,7 @@ function applyPreset(src,instant){
 function capForSafeMode(p){
   p.speed=Math.min(p.speed,1.7);
   p.chaos=Math.min(p.chaos,.85);
-  ['glitch','tear','mosh','vhs','skip'].forEach(id=>{if(p.fx[id]>0)p.fx[id]=Math.min(p.fx[id],.55);});
+  ['glitch','tear','mosh','vhs','skip','rain'].forEach(id=>{if(p.fx[id]>0)p.fx[id]=Math.min(p.fx[id],.55);});
   ['rgb','ca'].forEach(id=>{if(p.fx[id]>0)p.fx[id]=Math.min(p.fx[id],.7);});
   p.grade=0;
 }
@@ -2485,6 +2577,8 @@ function snapshotLook(){
 
 function randomizeLook(silent){
   FX.forEach(f=>{P.on[f.id]=Math.random()<.55;P.fx[f.id]=Math.pow(Math.random(),.72);});
+  // these repaint the whole picture: at most one of them, and not often
+  const full=['riso','thermal','burn'];full.forEach(id=>P.on[id]=false);if(Math.random()<.3)P.on[full[Math.floor(Math.random()*full.length)]]=true;
   let onCount=FX.filter(f=>P.on[f.id]).length;
   if(onCount<5){FX.slice().sort(()=>Math.random()-.5).slice(0,5-onCount).forEach(f=>{P.on[f.id]=true;if(P.fx[f.id]<.2)P.fx[f.id]=rnd(.2,.7)});}
   P.speed=rnd(.5,2.6);P.org=rnd(0,1.5);P.gfreq=Math.random();P.rnd=Math.random();P.chaos=rnd(.15,.9);P.mix=rnd(.88,1);P.intensity=rnd(.75,1.35);
@@ -2494,7 +2588,7 @@ function randomizeLook(silent){
   if(DATA.settings.safe)capForSafeMode(P);
   DATA.entropy=0;
   syncUI();queueSaveLook();
-  if(!silent){toast('<b>MUTATION</b> — new nervous system');vibrate(10);}
+  if(!silent){shockFromTouch();toast('<b>MUTATION</b> — new nervous system');vibrate(10);}
 }
 
 function mutateLook(){
@@ -2508,7 +2602,7 @@ function mutateLook(){
   P.intensity=clamp(P.intensity+rnd(-.15,.15),0,2);
   P.gfreq=clamp(P.gfreq+rnd(-.2,.2),0,1);
   if(DATA.settings.safe)capForSafeMode(P);
-  syncUI();queueSaveLook();toast('<b>MUTATED</b> — ± one generation');vibrate(6);
+  syncUI();queueSaveLook();shockFromTouch();toast('<b>MUTATED</b> — ± one generation');vibrate(6);
 }
 
 function saveCurrentPreset(name){
@@ -2567,7 +2661,7 @@ const Engine=(()=>{
     uTex:{value:null},uBloom:{value:null},uAscii:{value:null},uOutRes:{value:new THREE.Vector2(2,2)},uBufAsp:{value:1.78},
     uT:{value:0},uBloomAmt:{value:.3},uDirt:{value:.2},uTear:{value:0},uDecay:{value:0},
     uAsciiAmt:{value:0},uAsciiMode:{value:0},uGrade:{value:0},uFinish:{value:1},uVig:{value:.82},uSafe:{value:0},
-    uAudio:{value:0},uHue2:{value:0},uFlash:{value:0},uOverOn:{value:0},uInvert:{value:0},uOver:{value:null}
+    uAudio:{value:0},uHue2:{value:0},uFlash:{value:0},uOverOn:{value:0},uInvert:{value:0},uOver:{value:null},uReveal:{value:1},uShock:{value:new THREE.Vector4(.5,.5,0,0)}
   };
 
   function makeRT(w,h,linear){
@@ -2682,7 +2776,7 @@ const Engine=(()=>{
     U.uTex.value=tex;U.uSA.value=src.w/src.h;U.uTexCoverage.value.set(src.covX,src.covY);
     firstFrame=true;
     if(!exporting)fit(true);
-    if(!src.empty&&!exporting){const cv=document.getElementById('cv');if(cv){cv.classList.remove('src-in');void cv.offsetWidth;cv.classList.add('src-in')}}
+    if(!src.empty&&!exporting){const cv=document.getElementById('cv');if(cv){cv.classList.remove('src-in');void cv.offsetWidth;cv.classList.add('src-in')}if(Motion.ok())TR.reveal=performance.now()}
   }
   function getSrc(){return src}
   function uploadFrame(frame){
@@ -2731,10 +2825,27 @@ const Engine=(()=>{
       FU.uBloom.value=rtBloom[1].texture;
     }
     FU.uTex.value=rtScene[next].texture;
-    R.setRenderTarget(null);R.render(sceneFinal,cam);
+    R.setRenderTarget(null);
+    if(!plain&&!exporting)setTransitions();
+    R.render(sceneFinal,cam);
+    FU.uReveal.value=1;FU.uShock.value.w=0; // thumbnails, exports and still captures never see a transition
     cur=next;firstFrame=false;
   }
-  function renderNow(){if(lastFrame){uploadFrame(lastFrame);draw()}}
+  // transitions live in the final pass; Motion.ok() leaves them out with reduced motion or safe mode
+  const TR={reveal:0,shock:0,x:.5,y:.5};let plain=false;
+  function setTransitions(){
+    const now=performance.now();
+    if(TR.reveal){const k=(now-TR.reveal)/1100;if(k>=1)TR.reveal=0;else FU.uReveal.value=k*k*(3-2*k)}
+    if(TR.shock){const k=(now-TR.shock)/1200;if(k>=1)TR.shock=0;else FU.uShock.value.set(TR.x,TR.y,(1-Math.pow(1-k,1.5))*(.5+stageW/Math.max(1,stageH)),Math.pow(1-k,1.2))}
+  }
+  // a ring that spreads over the picture from a point of the page (default: the middle)
+  function shock(px,py){
+    if(exporting||src.empty||!Motion.ok())return;
+    const r=cv.getBoundingClientRect();let x=.5,y=.5;
+    if(px!=null&&r.width&&r.height){x=clamp((px-r.left)/r.width,0,1);y=clamp(1-(py-r.top)/r.height,0,1)}
+    TR.x=x;TR.y=y;TR.shock=performance.now();
+  }
+  function renderNow(){if(lastFrame){uploadFrame(lastFrame);plain=true;try{draw()}finally{plain=false}}}
   function beginExport(w,h){
     if(exporting)return false;
     exporting=true;exportW=w;exportH=h;quality=1;
@@ -2796,7 +2907,7 @@ const Engine=(()=>{
   function resize(){fit(true)}
 
   return {init,fit,resize,setQuality,setSource,getSrc,uploadFrame,draw,renderNow,beginExport,endExport,isExporting,
-    getSize,getQuality,getFloor,get weak(){return weak},getCanvas,getRenderer,renderThumb,get src(){return src},get uniforms(){return U}};
+    getSize,shock,getQuality,getFloor,get weak(){return weak},getCanvas,getRenderer,renderThumb,get src(){return src},get uniforms(){return U}};
 })();
 
 
@@ -2867,7 +2978,7 @@ function buildEffects(){
         '<input type="range" min="0" max="1" step=".01" value="'+P.fx[f.id]+'" aria-label="'+f.name+' amount">'+
         '<span class="fx-val">'+P.fx[f.id].toFixed(2)+'</span>';
       const cb=row.querySelector('input[type=checkbox]'),rng=row.querySelector('input[type=range]'),val=row.querySelector('.fx-val'),name=row.querySelector('.fx-name');
-      cb.addEventListener('change',()=>{P.on[f.id]=cb.checked;row.classList.toggle('off',!cb.checked);updateFxCount();markDirty();queueSaveLook();vibrate(4)});
+      cb.addEventListener('change',()=>{P.on[f.id]=cb.checked;row.classList.toggle('off',!cb.checked);row.classList.remove('lit');if(cb.checked&&Motion.ok()){void row.offsetWidth;row.classList.add('lit');setTimeout(()=>row.classList.remove('lit'),850)}updateFxCount();markDirty();queueSaveLook();vibrate(4)});
       rng.addEventListener('input',()=>{P.fx[f.id]=+rng.value;val.textContent=P.fx[f.id].toFixed(2);fillRange(rng);markDirty();queueSaveLook()});
       name.addEventListener('dblclick',e=>{e.preventDefault();FX.forEach(g=>P.on[g.id]=(g.id===f.id));syncUI();queueSaveLook();toast('<b>SOLO</b> — '+esc(f.name))});
       // a finger that lands on the row next to the small switch still flips it (the slider and its value keep their own job)
@@ -2934,7 +3045,7 @@ function renderPresets(){
     btn.style.setProperty('--h',it.hue||350);
     btn.dataset.name=it.name;
     btn.setAttribute('aria-label','Apply preset '+it.name);
-    btn.innerHTML='<span class="p-art"></span><canvas class="p-thumb" width="198" height="120" aria-hidden="true"></canvas><span class="p-glow" aria-hidden="true"></span><span class="p-num">'+String(i+1).padStart(2,'0')+'</span><span class="p-tag">'+esc(it.tag||'USER')+'</span><span class="p-name">'+esc(it.name)+'</span>'+(it.user?'<span class="p-del" role="button" aria-label="Delete preset">×</span>':'');
+    btn.innerHTML='<span class="p-art"></span><canvas class="p-thumb" width="198" height="120" aria-hidden="true"></canvas><span class="p-glow" aria-hidden="true"></span><i class="p-shine" aria-hidden="true"></i><span class="p-num">'+String(i+1).padStart(2,'0')+'</span><span class="p-tag">'+esc(it.tag||'USER')+'</span><span class="p-name">'+esc(it.name)+'</span>'+(it.user?'<span class="p-del" role="button" aria-label="Delete preset">×</span>':'');
     btn.addEventListener('click',e=>{
       if(e.target.closest('.p-del')){if(confirm('Delete "'+it.name+'"?'))deleteCurrentPreset(it.name);return}
       applyPreset(it.src,false);DATA.activePreset=it.name;cvFx('rx-in');
@@ -3049,9 +3160,13 @@ setInterval(()=>{
   document.body.classList.toggle('perf-empty',empty);
 },600);
 document.body.classList.add('perf-empty');
+const LAST_TOUCH={x:null,y:null,at:-1e9};
+addEventListener('pointerdown',e=>{LAST_TOUCH.x=e.clientX;LAST_TOUCH.y=e.clientY;LAST_TOUCH.at=performance.now()},{capture:true,passive:true});
+function shockFromTouch(){const f=performance.now()-LAST_TOUCH.at<900;Engine.shock(f?LAST_TOUCH.x:null,f?LAST_TOUCH.y:null)}
 function cvFx(cls){
   if(DATA.settings.reduce||motionQuery.matches||Engine.isExporting())return;
   const cv=$id('cv');if(!cv)return;cv.classList.remove('rx-in','src-in');void cv.offsetWidth;cv.classList.add(cls);
+  if(cls==='rx-in')shockFromTouch();
   clearTimeout(cvFx.t);cvFx.t=setTimeout(()=>cv.classList.remove(cls),700);
 }
 // Effect preview: hovering an effect (or dragging its slider on touch) shows that effect alone on the
@@ -3732,6 +3847,7 @@ const I18N={
     'toast.busy':'<b>TOO MANY REQUESTS</b> — wait a few seconds and try again',
     'toast.gen':'<b>IMAGE GENERATED</b> — now break it','toast.linkImg':'<b>IMAGE LOADED</b> — from link',
     'toast.cors':'<b>CAN\u2019T USE THAT IMAGE</b> — the site hosting it blocks other sites; download it and upload the file',
+    'toast.crowded':'<b>QUEUE TOO LONG</b> — the free image network is very busy right now, try again later or load a picture',
     'toast.genFail':'<b>GENERATION FAILED</b> — the image service did not answer, try again',
     'toast.linkFail':'<b>LINK NOT LOADED</b> — check that it points straight to an image (.jpg, .png, .webp)',
     'share.text':'Look what I broke on ROT','share.manual':'Copy this link:',
@@ -3779,6 +3895,7 @@ const I18N={
     'toast.busy':'<b>TROPPE RICHIESTE</b> — aspetta qualche secondo e riprova','eh.gen':'✦ Genera da un testo','src.gen':'✦ TESTO → IMMAGINE',
     'toast.gen':'<b>IMMAGINE GENERATA</b> — ora distruggila','toast.linkImg':'<b>IMMAGINE CARICATA</b> — dal link',
     'toast.cors':'<b>IMMAGINE NON UTILIZZABILE</b> — il sito che la ospita blocca gli altri siti; scaricala e caricala come file',
+    'toast.crowded':'<b>CODA TROPPO LUNGA</b> — la rete gratuita delle immagini è molto affollata, riprova più tardi o carica una foto',
     'toast.genFail':'<b>GENERAZIONE FALLITA</b> — il servizio non ha risposto, riprova',
     'toast.linkFail':'<b>LINK NON CARICATO</b> — controlla che porti direttamente a un\u2019immagine (.jpg, .png, .webp)',
     'share.btn':'Condividi','share.text':'Guarda cosa ho distrutto su ROT','share.manual':'Copia questo link:',
@@ -3856,7 +3973,7 @@ function detectLang(){
 // original was uppercase. Switching back to English restores the originals.
 const UI_IT={
   // top bar / ticker / hud
-  'distortion instrument / v2.2':'Strumento di distorsione / v2.2','no source':'nessuna sorgente','live distortion':'distorsione live',
+  'distortion instrument / v2.3':'Strumento di distorsione / v2.3','no source':'nessuna sorgente','live distortion':'distorsione live',
   'r randomize · v record · p frame':'r casuale · v registra · p frame','compare':'confronta','theme':'tema','setup':'impostazioni',
   'strain':'sforzo','image':'immagine','video':'video','sample':'esempio',
   // look panel
@@ -3874,7 +3991,7 @@ const UI_IT={
   // effects
   'liquid warp':'deformazione liquida','fisheye lens':'lente fisheye','feedback trails':'scie feedback','texture displacement':'spostamento texture',
   'kaleidoscope':'caleidoscopio','fluid warp':'deformazione fluida','ghost echo':'eco fantasma','fake parallax':'finta parallasse','mirror fold':'piega a specchio',
-  'ripple field':'campo d’onde','rgb split':'Separazione RGB','chromatic ab.':'aberrazione crom.','datamosh smear':'sbavatura datamosh',
+  'ripple field':'campo d’onde','vortex':'vortice','ribbed glass':'vetro cannettato','pixel rain':'pioggia di pixel','riso print':'stampa riso','heat vision':'visione termica','burn':'bruciatura','rgb split':'Separazione RGB','chromatic ab.':'aberrazione crom.','datamosh smear':'sbavatura datamosh',
   'pixel sorting':'pixel sorting','vhs / scanlines':'VHS / scanline','glitch displacement':'spostamento glitch','frame skipping':'salto frame',
   'macroblocking':'macroblocchi','posterize / dither':'posterizza / dither','scan tear':'strappo di scansione','ascii / halftone':'ASCII / retino',
   'prismatic light':'luce prismatica','neon contours':'contorni neon','anamorphic glare':'riflesso anamorfico','bloom / glow':'bloom / bagliore',
@@ -3923,7 +4040,7 @@ const UI_IT={
   'reset look':'ripristina look','clear all local data':'cancella tutti i dati locali','shortcuts':'scorciatoie','mute ·':'muto ·','png ·':'png ·','record ·':'registra ·',
   'close ·':'chiudi ·','hypnosis ·':'ipnosi ·','about':'info',
   // export viewer / misc
-  'export / ready':'export / pronto','download':'scarica','share':'condividi','distort again':'distorci ancora','close':'chiudi','drop to rot it':'rilascia per distruggerla',
+  'export / ready':'export / pronto','download':'scarica','share':'condividi','share video':'condividi video','share picture':'condividi immagine','distort again':'distorci ancora','close':'chiudi','drop to rot it':'rilascia per distruggerla',
   'photo':'foto','paint':'pittura','original':'originale','tip':'consiglio','sample loaded':'esempio caricato',
   // popup messages
   'all fx off':'effetti spenti',
@@ -4083,7 +4200,7 @@ const UI_IT={
   'on touch devices, drag two fingers to push intensity, swipe to randomize, or shake to flip extreme mode.':'Sui dispositivi touch trascina con due dita per spingere l’intensità, scorri per un look casuale, oppure scuoti per attivare la modalità Estremo.',
   'fft bass pushes intensity, mids push chaos, highs push glitch and bloom. audio only starts after a user gesture.':'I bassi spingono l’intensità, i medi il caos, gli alti glitch e bloom. L’audio parte solo dopo un tuo gesto.',
   'rot stores settings, recipes, the last look and the last performance in localstorage. nothing is uploaded.':'ROT salva impostazioni, ricette, l’ultimo look e l’ultima performance nel browser (localStorage). Non viene caricato nulla online.',
-  'rot 2.2 — a single-file webgl distortion instrument with a completely rebuilt aurora-glass interface. three.js r128. every frame is generated locally.':'ROT 2.2 — uno strumento di distorsione WebGL in un unico file, con un’interfaccia aurora-glass completamente rifatta. Three.js r128. Ogni frame è generato in locale.'
+  'rot 2.3 — a single-file webgl distortion instrument with a completely rebuilt aurora-glass interface. three.js r128. every frame is generated locally.':'ROT 2.3 — uno strumento di distorsione WebGL in un unico file, con un’interfaccia aurora-glass completamente rifatta. Three.js r128. Ogni frame è generato in locale.'
 };
 // strings with numbers or a fixed suffix
 const UI_IT_RX=[
@@ -4560,7 +4677,7 @@ function loadRemoteImage(url,meta){
 // accepts anonymous requests, adds no watermark and is reachable from the browser. Anonymous jobs are
 // limited to 576 px, so they are rendered at that size and upscaled 2× by the Horde (RealESRGAN).
 const HORDE='https://aihorde.net/api/v2';
-const HORDE_HEAD={'apikey':'0000000000','Client-Agent':'rot:2.2:https://nicoflp.com','Content-Type':'application/json'};
+const HORDE_HEAD={'apikey':'0000000000','Client-Agent':'rot:2.3:https://nicoflp.com','Content-Type':'application/json'};
 function hordeSize(asp){
   // longest side 576 (anonymous limit), the other a multiple of 64
   if(asp>1.15)return {w:576,h:Math.max(256,Math.round(576/asp/64)*64)};
@@ -4584,10 +4701,13 @@ async function hordeGenerate(q,seed,w,h,onStatus){
   const t0=performance.now();
   for(;;){
     await sleep(2200);
-    if(performance.now()-t0>150000){fetch(HORDE+'/generate/status/'+job.id,{method:'DELETE',headers:HORDE_HEAD}).catch(()=>{});throw new Error('timeout')}
+    const giveUp=why=>{fetch(HORDE+'/generate/status/'+job.id,{method:'DELETE',headers:HORDE_HEAD}).catch(()=>{});throw new Error(why)};
+    if(performance.now()-t0>150000)giveUp('timeout');
     const c=await hordeJSON('/generate/check/'+job.id);
     if(c.faulted)throw new Error('faulted');
     if(c.done)break;
+    // a queue far longer than we would wait: say so now instead of after two and a half minutes
+    if(+c.wait_time>300&&c.queue_position>0)giveUp('crowded');
     if(onStatus)onStatus(c);
   }
   const st=await hordeJSON('/generate/status/'+job.id);
@@ -4793,7 +4913,7 @@ function closeGen(){const g=$id('gen');GenFx.stop();g.classList.remove('on','bus
     }catch(err){
       GenFx.stop();g.classList.remove('busy','reveal');
       const m=err&&err.message;
-      toast(m==='cors'?tr('toast.cors'):isImageLink(raw)?tr('toast.linkFail'):m==='censored'?tr('toast.censored'):(err&&err.status===429)?tr('toast.busy'):tr('toast.genFail'),4600);
+      toast(m==='cors'?tr('toast.cors'):isImageLink(raw)?tr('toast.linkFail'):m==='censored'?tr('toast.censored'):(err&&err.status===429)?tr('toast.busy'):m==='crowded'?tr('toast.crowded'):tr('toast.genFail'),4600);
     }
   });
   ['btnGen','ehGen'].forEach(id=>{const b=$id(id);if(b)b.addEventListener('click',openGen)});
@@ -5005,6 +5125,12 @@ const LOOK_WORDS=[
   [/ice|ghiacc|frost|cold|fredd|glass|vetro|crystal|cristall/,{prism:.6,ca:.4,parallax:.3,edge:.3},{},1],
   [/ghost|fantasm|echo|eco|trail|scia|memor/,{ghost:.75,fb:.55},{}],
   [/cctv|security|sorveglian|surveillance|spy/,{vhs:.55,post:.3,tear:.3,dirt:.35},{},1],
+  [/vortex|vortice|swirl|spiral|drain|whirl/,{vortex:.7,ca:.3}],
+  [/ribbed|fluted|cannett|shower|frosted|vetro/,{glass:.65,bloom:.3}],
+  [/\brain|pioggia|matrix|falling/,{rain:.75,bloom:.35}],
+  [/riso|screen ?print|serigraf|stampa/,{riso:.9}],
+  [/thermal|termic|infrared|heat|calore|predator/,{thermal:.9}],
+  [/burn|fire|flame|fuoco|fiamm|bruci|ember|brace/,{burn:.55,bloom:.3}],
   [/chaos|caos|crazy|pazz|extreme|estrem|insane|folle|rave/,{glitch:.7,rgb:.6,mosh:.5,kaleido:.4,fluid:.5},{chaos:1,intensity:1.8,speed:2.2}],
   [/calm|slow|lent|minimal|clean|pulit|subtle|soft ?touch|legger|zen/,{},{intensity:.6,speed:.4,chaos:.15}],
   [/fast|veloce|rapid|frenetic|energ|speed/,{},{speed:2.4}],
@@ -7107,7 +7233,14 @@ function openViewer(data){
   const meta=$id('viewerMeta');if(meta)meta.textContent=data.meta||'EXPORT / READY';
   const dl=$id('viewerDl');
   if(dl){dl.href=data.url;dl.download=data.name||'rot-export'}
-  const share=$id('viewerShare');if(share)share.disabled=!navigator.canShare;
+  // phones that can hand the file to other apps (Instagram, TikTok, WhatsApp…) get sharing as the main button
+  const share=$id('viewerShare');
+  if(share){
+    let files=false;try{files=!!(data.blob&&navigator.canShare&&navigator.canShare({files:[new File([data.blob],data.name||'rot-export',{type:data.type||'video/mp4'})]}))}catch(e){}
+    const main=files&&matchMedia('(pointer:coarse)').matches;
+    share.disabled=!files;share.classList.toggle('main',main);share.classList.toggle('hot',main);
+    share.textContent=main?((data.type||'').indexOf('image/')===0?'SHARE PICTURE':'SHARE VIDEO'):'SHARE';
+  }
   const chain=$id('viewerChain');if(chain){chain.hidden=!data.chainable;chain.textContent=data.chainLabel||'DISTORT AGAIN'}
   const viewer=$id('viewer');
   exportViewerLastFocus=document.activeElement;
@@ -7133,7 +7266,7 @@ async function shareMedia(media){
     if(blob&&navigator.canShare){
       const file=new File([blob],name,{type});
       if(navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],title:'ROT — '+name,text:'Made with ROT'});
+        await navigator.share({files:[file],title:'ROT — '+name,text:'Made with ROT — nicoflp.com'});
         toast('<b>SHARED</b>');
         return;
       }
@@ -7968,18 +8101,18 @@ else startApp();
 
 </script>
 <!-- ROT Live: autopilot, mutation, MIDI, scenes, sequencer, quick clip, quick play (they use the globals above) -->
-<script src="live/core.js?v=4"></script>
-<script src="live/autopilot.js?v=4"></script>
-<script src="live/mutate.js?v=4"></script>
-<script src="live/scenes.js?v=4"></script>
-<script src="live/seq.js?v=4"></script>
-<script src="live/midi.js?v=4"></script>
-<script src="live/clip.js?v=4"></script>
-<script src="live/quick.js?v=4"></script>
-<script src="live/ui.js?v=4"></script>
-<script src="live/presets.js?v=4"></script>
-<script src="live/export.js?v=4"></script>
-<script src="live/modes.js?v=4"></script>
-<script src="live/motion.js?v=4"></script>
+<script src="live/core.js?v=5"></script>
+<script src="live/autopilot.js?v=5"></script>
+<script src="live/mutate.js?v=5"></script>
+<script src="live/scenes.js?v=5"></script>
+<script src="live/seq.js?v=5"></script>
+<script src="live/midi.js?v=5"></script>
+<script src="live/clip.js?v=5"></script>
+<script src="live/quick.js?v=5"></script>
+<script src="live/ui.js?v=5"></script>
+<script src="live/presets.js?v=5"></script>
+<script src="live/export.js?v=5"></script>
+<script src="live/modes.js?v=5"></script>
+<script src="live/motion.js?v=5"></script>
 </body>
 </html>

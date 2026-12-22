@@ -1,7 +1,7 @@
 // ROT service worker: lets the installed app start offline.
 // Pages are network-first (a new deploy shows up as soon as you are online);
 // static files are served from cache and refreshed in the background.
-const CACHE = 'rot-v6';
+const CACHE = 'rot-v7';
 const CORE = [
   './',
   'index.html',
@@ -10,20 +10,20 @@ const CORE = [
   'icon-192.png',
   'icon-512.png',
   'apple-touch-icon.png',
-  'live/live.css?v=5',
-  'live/core.js?v=4',
-  'live/autopilot.js?v=4',
-  'live/mutate.js?v=4',
-  'live/scenes.js?v=4',
-  'live/seq.js?v=4',
-  'live/midi.js?v=4',
-  'live/clip.js?v=4',
-  'live/quick.js?v=4',
-  'live/ui.js?v=4',
-  'live/presets.js?v=4',
-  'live/export.js?v=4',
-  'live/modes.js?v=4',
-  'live/motion.js?v=4'
+  'live/live.css?v=6',
+  'live/core.js?v=5',
+  'live/autopilot.js?v=5',
+  'live/mutate.js?v=5',
+  'live/scenes.js?v=5',
+  'live/seq.js?v=5',
+  'live/midi.js?v=5',
+  'live/clip.js?v=5',
+  'live/quick.js?v=5',
+  'live/ui.js?v=5',
+  'live/presets.js?v=5',
+  'live/export.js?v=5',
+  'live/modes.js?v=5',
+  'live/motion.js?v=5'
 ];
 
 self.addEventListener('install', e => {

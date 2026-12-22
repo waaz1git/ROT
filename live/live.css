@@ -207,6 +207,15 @@ body[data-mode="quick"] #quickDock{display:block;position:fixed;left:50%;bottom:
 body[data-mode="quick"] #toasts{bottom:auto;top:calc(128px + var(--safet,0px))}
 /* phones: panels a little more solid so the text stays readable over bright pictures */
 @media(max-width:760px){.panel{background:var(--glass-solid)}}
+/* optional signature at the end of a clip */
+.qc-sig{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font:400 11px/1.4 var(--fd);color:var(--mu)}
+/* export viewer on phones: sharing is the main action, on its own full-width row */
+@media(pointer:coarse) and (max-width:760px){
+  .viewer-bar{gap:8px}
+  .viewer-bar .btn{min-height:44px;font-size:10px;display:flex;align-items:center;justify-content:center}
+  .viewer-bar .viewer-meta{font-size:9px}
+  .viewer-bar #viewerShare.main{order:-1;flex:1 0 100%;min-height:52px;font-size:12px}
+}
 /* empty screen on phones: keep the hint clear of the mode switch on top and, in QUICK, of the dock below */
 @media(max-width:620px){
   #emptyHint{padding-top:calc(118px + var(--safet,0px))}

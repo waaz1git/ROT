@@ -12,7 +12,7 @@ const Mutation=(()=>{
   S.locks=S.locks.filter(x=>typeof x==='string');
   if(!['all','active'].includes(S.scope))S.scope='all';
   S.pos=clamp(S.pos|0,-1,S.hist.length-1);
-  const HEAVY=new Set(['liquid','fluid','kaleido','fish','mirror','melt','fracture','flesh']);
+  const HEAVY=new Set(['liquid','fluid','kaleido','fish','mirror','melt','fracture','flesh','vortex','glass']);
   const GROUPS={
     colors:{label:'Colours',ids:['m:hueShift','grade']},
     motion:{label:'Motion',ids:['m:speed','m:chaos','m:rnd','m:gfreq']},

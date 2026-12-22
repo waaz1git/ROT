@@ -206,8 +206,8 @@ function sharePage(origin, id, hasPreview) {
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="${PREVIEW_W}"><meta property="og:image:height" content="${PREVIEW_H}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(img)}">
-<meta name="theme-color" content="#070812">
-<style>html,body{margin:0;height:100%;background:#070812;color:#f3f4ff;font:14px/1.5 system-ui,sans-serif;display:grid;place-items:center}a{color:#9b8cff}</style>
+<meta name="theme-color" content="#14070a">
+<style>html,body{margin:0;height:100%;background:#14070a;color:#ffe5de;font:14px/1.5 system-ui,sans-serif;display:grid;place-items:center}a{color:#ff806a}</style>
 <script>location.replace(${JSON.stringify(SITE + '/')}+(location.hash||''))</script></head>
 <body><a id="go" href="${SITE}/">Open ROT</a><script>document.getElementById('go').href=${JSON.stringify(SITE + '/')}+(location.hash||'')</script></body></html>`;
 }
@@ -269,6 +269,10 @@ async function handle(req, env, ctx) {
       return res;
     }
     if (req.method === 'GET' && path === '/g') return json({ items: [], closed: true }, 200, origin, { 'Cache-Control': 'public, max-age=300' });
+
+    // the bare domain or a cut link (no such look) leads to the site instead of an error; its icon is the site's
+    if (req.method === 'GET' && path === '/favicon.ico') return Response.redirect(SITE + '/icon-192.png', 302);
+    if (req.method === 'GET' && /^\/(?:s\/?|[A-Za-z0-9_-]{0,40}\/?)$/.test(path)) return Response.redirect(SITE + '/', 302);
 
     // ---- writes: only from the site
     if (!['POST', 'PUT'].includes(req.method)) return json({ error: 'not_found' }, 404, origin);
